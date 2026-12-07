@@ -1,0 +1,199 @@
+/* style.css - MODERN DARK THEME */
+:root {
+    --bg-color: #0f172a;
+    --card-bg: rgba(30, 41, 59, 0.78);
+    --card-border: rgba(148, 163, 184, 0.18);
+    --primary: #3b82f6;
+    --primary-dark: #2563eb;
+    --accent: #10b981;
+    --danger: #f87171;
+    --text-main: #f1f5f9;
+    --text-muted: #94a3b8;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 24px 16px;
+    font-family: 'Roboto', sans-serif;
+    background-color: var(--bg-color);
+    color: var(--text-main);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    background-image:
+        radial-gradient(circle at 15% 15%, rgba(59, 130, 246, 0.18), transparent 45%),
+        radial-gradient(circle at 85% 85%, rgba(16, 185, 129, 0.14), transparent 45%),
+        linear-gradient(180deg, #0f172a 0%, #090d16 100%);
+}
+
+.container {
+    width: 100%;
+    max-width: 580px;
+}
+
+header {
+    text-align: center;
+    margin-bottom: 24px;
+    animation: fadeInDown 0.7s ease-out;
+}
+
+.logo-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.icon-logo {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    object-fit: cover;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+.logo-area h1 {
+    font-size: 1.9rem;
+    font-weight: 700;
+    margin: 4px 0 6px;
+    letter-spacing: -0.02em;
+    background: linear-gradient(90deg, #60a5fa, #34d399);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background: linear-gradient(90deg, #60a5fa, #34d399);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+.badge {
+    display: inline-block;
+    background: rgba(59, 130, 246, 0.16);
+    color: #93c5fd;
+    border: 1px solid rgba(59, 130, 246, 0.45);
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.card {
+    background: var(--card-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--card-border);
+    border-radius: 18px;
+    padding: 28px 24px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
+    animation: slideUp 0.7s ease-out;
+}
+
+.card-top {
+    border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    padding-bottom: 14px;
+    margin-bottom: 18px;
+}
+
+h2 {
+    margin: 0 0 8px;
+    color: var(--danger);
+    font-size: 1.35rem;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.date {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+}
+
+.description {
+    margin: 0 0 22px;
+    font-size: 1rem;
+    line-height: 1.6;
+    color: var(--text-main);
+}
+
+#check-btn {
+    width: 100%;
+    padding: 15px 18px;
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    color: #ffffff;
+    border: none;
+    border-radius: 12px;
+    font-size: 1.05rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    box-shadow: 0 8px 22px rgba(37, 99, 235, 0.35);
+}
+
+#check-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 26px rgba(37, 99, 235, 0.5);
+    filter: brightness(1.05);
+}
+
+#check-btn:active {
+    transform: translateY(0);
+}
+
+.hidden {
+    display: none;
+}
+
+#status-message:not(.hidden) {
+    margin-top: 18px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: rgba(16, 185, 129, 0.12);
+    border: 1px solid rgba(16, 185, 129, 0.45);
+    color: #6ee7b7;
+    font-size: 0.95rem;
+    text-align: center;
+    animation: fadeInDown 0.35s ease-out;
+}
+
+footer {
+    text-align: center;
+    margin-top: 24px;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+}
+
+footer p {
+    margin: 0;
+}
+
+@keyframes fadeInDown {
+    from {
+        opacity: 0;
+        transform: translateY(-14px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes slideUp {
+    from {
+        opacity: 0;
+        transform: translateY(18px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
