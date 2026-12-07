@@ -90,3 +90,16 @@ const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
 });
+
+
+// ---------------
+
+const response = await fetch('https://storage.to/api/sharex/upload', {
+    method: 'POST',
+    headers: {
+        Authorization: `Bearer ${token.trim()}`,
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) ShareX/15.0.0',
+        Accept: 'application/json, text/plain, */*',
+    },
+    body: formData,
+});
