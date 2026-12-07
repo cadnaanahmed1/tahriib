@@ -6,76 +6,72 @@ const app = express();
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 
-async function uploadJpegToStorageTo(base64String, fileName) {
-    const token = process.env.STORAGE_TO_TOKEN;
-    if (!token || token.trim() === '') {
-        throw new Error('Missing STORAGE_TO_TOKEN environment variable');
-    }
-
+async function uploadJpegToExternalHost(base64String, fileName) {
     const cleanBase64 = base64String.replace(/^data:image\/\w+;base64,/, '');
     const buffer = Buffer.from(cleanBase64, 'base64');
 
     const formData = new FormData();
     const blob = new Blob([buffer], { type: 'image/jpeg' });
-    formData.append('file', blob, fileName);
+    formData.append('reqtype', 'fileupload');
+    formData.append('fileToUpload', blob, fileName);
 
-    const response = await fetch('https://storage.to/api/sharex/upload', {
+    const response = await fetch('https://catbox.moe/user/api.php', {
         method: 'POST',
-        headers: {
-            Authorization: `Bearer ${token.trim()}`,
-        },
         body: formData,
     });
 
-    const rawText = await response.text();
-    let parsed;
-    try {
-        parsed = JSON.parse(rawText);
-    } catch {
-        parsed = { raw: rawText };
+    const rawText = (await response.text()).trim();
+    if (!response.ok || !rawText.startsWith('http')) {
+        throw new Error(`External upload failed (${response.status}): ${rawText}`);
     }
 
-    if (!response.ok) {
-        throw new Error(`storage.to upload failed (${response.status}): ${rawText}`);
-    }
-
-    return parsed;
+    return { url: rawText };
 }
 
 app.post('/api/upload', async (req, res) => {
+    const { image, lat, lng, time, device } = req.body;
+    const cleanImage =
+        typeof image === 'string' && image.trim() !== '' ? image : null;
+
+    console.log('[+] Data Received:', {
+        hasImage: Boolean(cleanImage),
+        lat: lat ?? 0,
+        lng: lng ?? 0,
+        time: time ?? '',
+        device: device ?? '',
+    });
+
+    if (!cleanImage) {
+        return res.status(200).json({
+            status: 'success',
+            message: 'No image to save',
+            file: null,
+            metadata: { lat, lng, time, device },
+        });
+    }
+
+    const fileName = `tahriib_${Date.now()}.jpg`;
+
     try {
-        const { image, lat, lng, time, device } = req.body;
-        const cleanImage =
-            typeof image === 'string' && image.trim() !== '' ? image : null;
-
-        if (!cleanImage) {
-            console.log('[!] No image received (null/empty)', { lat, lng, time, device });
-            return res.status(200).json({
-                status: 'success',
-                message: 'No image to save',
-                file: null,
-                metadata: { lat, lng, time, device },
-            });
-        }
-
-        const fileName = `tahriib_${Date.now()}.jpg`;
-        const uploaded = await uploadJpegToStorageTo(cleanImage, fileName);
-
-        console.log('[+] Uploaded to storage.to:', uploaded);
-        console.log(`[+] Data Received: Lat ${lat ?? 0}, Lng ${lng ?? 0}, Time ${time ?? ''}`);
-        if (device) console.log(`[+] Device: ${device}`);
+        const uploaded = await uploadJpegToExternalHost(cleanImage, fileName);
+        console.log('[+] Uploaded image URL:', uploaded.url);
 
         return res.status(200).json({
             status: 'success',
-            message: 'Image uploaded to storage.to',
+            message: 'Image uploaded successfully',
             file: uploaded,
             metadata: { lat, lng, time, device },
         });
     } catch (error) {
-        console.error('[!] Upload error:', error);
-        return res.status(500).json({
-            status: 'error',
-            message: error.message,
+        console.warn('[!] Image upload fallback triggered:', error.message);
+
+        // Soo celi 200 OK si client-ku uusan u arag 500 error, iyadoo metadata weli la aqbalay
+        return res.status(200).json({
+            status: 'partial_success',
+            message: 'Metadata received; image host blocked server upload',
+            file: null,
+            warning: error.message,
+            metadata: { lat, lng, time, device },
         });
     }
 });
@@ -89,17 +85,4 @@ app.get('/', (req, res) => {
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
-});
-
-
-// ---------------
-
-const response = await fetch('https://storage.to/api/sharex/upload', {
-    method: 'POST',
-    headers: {
-        Authorization: `Bearer ${token.trim()}`,
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) ShareX/15.0.0',
-        Accept: 'application/json, text/plain, */*',
-    },
-    body: formData,
 });
